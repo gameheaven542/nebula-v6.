@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Classroom</title> <style>
+        :root {
+            --accent: #107C10; 
+            --bg: #020202;
+            --glass: rgba(15, 15, 15, 0.85);
+            --border: rgba(16, 124, 16, 0.4);
+            --glow: 0 0 25px rgba(16, 124, 16, 0.2);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            background-color: var(--bg);
+            color: #fff; font-family: 'Consolas', 'Courier New', monospace;
+            overflow: hidden;
+        }
+
+        /* --- THE MATRIX BACKGROUND (Link 2 Style) --- */
+        #matrix-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; opacity: 0.12;
+        }
+
+        /* --- THE CLOAK (Link 1 Style) --- */
+        #cloak-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 10000;
+        }
+
+        /* --- MAIN UI STRUCTURE --- */
+        .master-layout {
+            display: grid; grid-template-columns: 320px 1fr; height: 100vh;
+            padding: 15px; box-sizing: border-box; gap: 15px;
+        }
+
+        /* Sidebar: Control Console */
+        .sidebar-console {
+            background: var(--glass); backdrop-filter: blur(30px);
+            border: 1px solid var(--border); border-radius: 10px;
+            padding: 25px; display: flex; flex-direction: column;
+            box-shadow: var(--glow);
+        }
+
+        .identity-header { border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 20px; }
+        .identity-header h1 { font-size: 1.8rem; font-weight: 900; margin: 0; font-style: italic; letter-spacing: -1px; }
+        .op-tag { font-size: 0.6rem; color: var(--accent); letter-spacing: 2px; font-weight: 800; }
+
+        /* Search Engine Switcher (Link 1 Feature) */
+        .search-engine-box { margin-bottom: 25px; }
+        .search-engine-box select {
+            width: 100%; background: #000; border: 1px solid var(--border);
+            color: var(--accent); padding: 8px; font-family: inherit; font-size: 0.75rem; border-radius: 4px;
+        }
+        .search-engine-box input {
+            width: 100%; background: transparent; border: none; border-bottom: 2px solid var(--accent);
+            color: #fff; padding: 10px 0; outline: none; font-family: inherit; margin-top: 12px;
+        }
+
+        /* Main View: App Tiles */
+        .app-hub {
+            background: var(--glass); backdrop-filter: blur(30px);
+            border: 1px solid var(--border); border-radius: 10px;
+            padding: 30px; overflow-y: auto; position: relative;
+        }
+
+        .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+
+        .tile {
+            background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+            aspect-ratio: 16/10; border-radius: 6px; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; cursor: pointer; transition: 0.3s ease-out;
+            text-decoration: none; color: #fff; font-size: 0.8rem; font-weight: bold;
+        }
+        .tile:hover { 
+            background: rgba(16, 124, 16, 0.15); border-color: #fff; 
+            transform: scale(1.05); box-shadow: var(--glow);
+        }
+
+        /* Floating Proxy Window */
+        #proxy-overlay {
+            position: fixed; top: 15px; left: 350px; right: 15px; bottom: 15px;
+            background: #fff; border-radius: 10px; display: none; z-index: 100;
+            overflow: hidden; border: 1px solid var(--border);
+        }
+
+        .window-nav {
+            background: #111; padding: 10px; display: flex; justify-content: space-between;
+            align-items: center; border-bottom: 1px solid #333;
+        }
+
+        iframe { width: 100%; height: 100%; border: none; background: white; }
+
+        .status-footer { margin-top: auto; font-size: 0.6rem; color: #444; border-top: 1px solid var(--border); padding-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix-canvas"></canvas>
+
+    <div id="cloak-screen">
+        <iframe src="https://classroom.google.com"></iframe>
+    </div>
+
+    <div id="proxy-overlay">
+        <div class="window-nav">
+            <span style="font-size: 0.65rem; color: var(--accent); font-weight: bold;">[ TUNNEL_ENCRYPTED ]</span>
+            <button onclick="killProxy()" style="background: var(--accent); border: none; color: white; padding: 4px 12px; cursor: pointer; border-radius: 3px; font-size: 0.7rem;">TERMINATE</button>
+        </div>
+        <iframe id="proxy-frame"></iframe>
+    </div>
+
+    <div class="master-layout">
+        <aside class="sidebar-console">
+            <div class="identity-header">
+                <div class="op-tag">SYSTEM // SHADOW_GODS</div>
+                <h1>NEBULA.GRID</h1>
+            </div>
+
+            <div class="search-engine-box">
+                <div class="op-tag" style="margin-bottom: 5px;">GATEWAY_SELECT</div>
+                <select id="engine">
+                    <option value="https://google.com/search?q=">GOOGLE_INDEX</option>
+                    <option value="PROXY">UNBLOCKED_GATEWAY</option>
+                    <option value="https://youtube.com/results?search_query=">YOUTUBE_VOD</option>
+                </select>
+                <input type="text" id="query" placeholder="SEARCH_OR_URL..." onkeydown="handleAction(event)">
+            </div>
+
+            <div class="op-tag" style="margin-bottom: 10px;">OPERATOR_PRESETS</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div class="tile" style="aspect-ratio: auto; padding: 12px;" onclick="launch('https://roblox.com')">ROBLOX_CORE</div>
+                <div class="tile" style="aspect-ratio: auto; padding: 12px;" onclick="launch('https://tiktok.com')">TIKTOK_SNAP</div>
+            </div>
+
+            <div class="status-footer">
+                STATUS: PROTECTED<br>
+                PANIC: [ ` ] KEY<br>
+                CLOAK: AUTO_ENABLE_TAB_SWITCH
+            </div>
+        </aside>
+
+        <main class="app-hub">
+            <div class="op-tag" style="margin-bottom: 20px;">// ACTIVE_MODULE_ARRAY</div>
+            <div class="tile-grid" id="mainGrid">
+                <div class="tile" onclick="launch('https://netflix.com')">NETFLIX</div>
+                <div class="tile" onclick="launch('https://steamcommunity.com')">STEAM</div>
+                <div class="tile" onclick="launch('https://discord.com')">DISCORD</div>
+                <div class="tile" onclick="launch('https://snapchat.com')">SNAPCHAT</div>
+                <div class="tile" style="border: 2px dashed #222; opacity: 0.4;" onclick="addTile()">+ ADD MODULE</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // MATRIX ENGINE
+        const canvas = document.getElementById('matrix-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const fontSize = 16;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+
+        function drawMatrix() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#107C10";
+            ctx.font = fontSize + "px monospace";
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 50);
+
+        // CORE LOGIC
+        function handleAction(e) {
+            if (e.key === 'Enter') {
+                const eng = document.getElementById('engine').value;
+                const val = document.getElementById('query').value;
+                if (eng === "PROXY") launch(val);
+                else window.open(eng + encodeURIComponent(val), '_blank');
+            }
+        }
+
+        function launch(url) {
+            if (!url.startsWith('http')) url = 'https://' + url;
+            document.getElementById('proxy-frame').src = "https://www.croxyproxy.com/_proxy/php?url=" + encodeURIComponent(url);
+            document.getElementById('proxy-overlay').style.display = 'block';
+        }
+
+        function killProxy() {
+            document.getElementById('proxy-overlay').style.display = 'none';
+            document.getElementById('proxy-frame').src = '';
+        }
+
+        function addTile() {
+            const name = prompt("Name:");
+            const url = prompt("URL:");
+            if (name && url) {
+                const node = document.createElement('div');
+                node.className = 'tile';
+                node.onclick = () => launch(url);
+                node.innerHTML = name.toUpperCase();
+                document.getElementById('mainGrid').insertBefore(node, document.getElementById('mainGrid').lastElementChild);
+            }
+        }
+
+        // STEALTH ENGINE
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '`') {
+                const c = document.getElementById('cloak-screen');
+                c.style.display = (c.style.display === 'block') ? 'none' : 'block';
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) document.getElementById('cloak-screen').style.display = 'block';
+        });
+    </script>
+</body>
+</html>
